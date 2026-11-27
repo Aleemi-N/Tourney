@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "336368729954",
+    "project_id": "tourny-ab823",
+    "storage_bucket": "tourny-ab823.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:336368729954:android:8bb41063f33dec6ab2b63b",
+        "android_client_info": {
+          "package_name": "com.appfyniti.tourny"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBM6o2gYs9SkdKBN032GDD3OeepB74E9LY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
