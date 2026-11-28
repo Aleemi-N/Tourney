@@ -24,9 +24,11 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
 
     if (result?.error) {
       // Don't leak exact internal errors if they are too technical
-      const message = result.error.includes('Invalid login') 
+      const message = result.error.includes('Invalid login')
         ? 'Invalid email or password.'
-        : 'An error occurred during sign in. Please try again.';
+        : result.error.includes('Too many sign-in attempts')
+          ? 'Too many sign-in attempts. Wait 15 minutes and try again, or reset your password.'
+          : 'An error occurred during sign in. Please try again.';
       setError(message);
       setPending(false);
     }
