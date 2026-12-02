@@ -13,6 +13,8 @@ const withContact = (rows) => (rows ?? []).filter((r) => r.phone || r.date_of_bi
 test('visitors and unrelated users cannot read player contact details', async () => {
   const anon = await client().from('player_profiles').select('id,phone,date_of_birth').limit(50);
   assert.equal(withContact(anon.data).length, 0, 'a visitor read phone numbers or birth dates');
+  const list = await client().from('public_player_view').select('id,display_name').limit(5);
+  assert.ok((list.data ?? []).length > 0, 'the public player list is empty for visitors (migration 0090)');
 
   const player = await signIn('player@tourny.local');
   const me = (await player.auth.getSession()).data.session.user.id;
