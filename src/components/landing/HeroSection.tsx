@@ -16,12 +16,12 @@ async function publicCounts() {
   const [tournaments, teams, players] = await Promise.all([
     api.from('tournaments').select('id', head).eq('is_public', true),
     api.from('teams').select('id', head),
-    api.from('player_profiles').select('id', head),
+    api.rpc('platform_player_count'),
   ]);
   return [
     { label: 'Tournaments', value: tournaments.count ?? 0 },
     { label: 'Teams', value: teams.count ?? 0 },
-    { label: 'Players', value: players.count ?? 0 },
+    { label: 'Players', value: Number(players.data ?? 0) },
   ].filter((s) => s.value > 0);
 }
 

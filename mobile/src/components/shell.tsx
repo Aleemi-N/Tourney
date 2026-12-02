@@ -9,7 +9,7 @@ import { useSetThemeChoice } from '@/lib/theme-choice';
 import { radius, useIsDark, useTheme } from '@/theme';
 
 /** A signed-in portal page (Player, Scorer, Organizer): top bar with role label, theme toggle and sign out. */
-export function PortalShell({ role, children, home = true, signOut = true }: { role: string; children: ReactNode; home?: boolean; signOut?: boolean }) {
+export function PortalShell({ role, children, home = true, signOut = true, footer }: { role: string; children: ReactNode; home?: boolean; signOut?: boolean; footer?: ReactNode }) {
   const t = useTheme();
   const dark = useIsDark();
   const setChoice = useSetThemeChoice();
@@ -31,7 +31,8 @@ export function PortalShell({ role, children, home = true, signOut = true }: { r
           {signOut && auth.session ? icon('Sign out', () => void auth.signOut(), <LogOut size={20} color={t.textSecondary} />) : null}
         </View>
       </View>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: footer ? 24 : 40 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      {footer}
     </SafeAreaView>
   );
 }

@@ -1,4 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
+import { Calendar, Gavel, LayoutDashboard, Shield, Trophy, Users } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { TabFrame } from '@/components/tab-frame';
 import { Empty } from '@/components/tournament';
@@ -9,12 +10,12 @@ import { useAuth } from '@/lib/auth';
 export type OwnerTeam = { id: string; name: string; short_name: string | null; logo_path: string | null; place: string | null; primary_color: string | null; secondary_color: string | null; tournament_id: string; tournament_name: string };
 
 const TABS = [
-  { key: 'index', label: 'Overview', path: '/owner/team/[teamId]' },
-  { key: 'players', label: 'Player pool', path: '/owner/team/[teamId]/players' },
-  { key: 'squad', label: 'My squad', path: '/owner/team/[teamId]/squad' },
-  { key: 'auction', label: 'Live auction', path: '/owner/team/[teamId]/auction' },
-  { key: 'fixtures', label: 'Fixtures', path: '/owner/team/[teamId]/fixtures' },
-  { key: 'results', label: 'Results', path: '/owner/team/[teamId]/results' },
+  { key: 'index', label: 'Overview', path: '/owner/team/[teamId]', icon: LayoutDashboard },
+  { key: 'players', label: 'Player pool', path: '/owner/team/[teamId]/players', icon: Users },
+  { key: 'squad', label: 'My squad', path: '/owner/team/[teamId]/squad', icon: Shield },
+  { key: 'auction', label: 'Live auction', path: '/owner/team/[teamId]/auction', icon: Gavel },
+  { key: 'fixtures', label: 'Fixtures', path: '/owner/team/[teamId]/fixtures', icon: Calendar },
+  { key: 'results', label: 'Results', path: '/owner/team/[teamId]/results', icon: Trophy },
 ] as const;
 
 export type OwnerTab = (typeof TABS)[number]['key'];
@@ -49,7 +50,7 @@ export function useOwnerTeam(teamId: string) {
 export function OwnerFrame({ teamId, current, title, subtitle, children }: { teamId: string; current: OwnerTab; title: string; subtitle?: string; children: ReactNode }) {
   return (
     <TabFrame role="Team Owner" backLabel="Back to Dashboard" backHref="/owner" title={title} subtitle={subtitle} current={current}
-      tabs={TABS.map((tab) => ({ key: tab.key, label: tab.label, href: { pathname: tab.path, params: { teamId } } }))}>
+      tabs={TABS.map((tab) => ({ key: tab.key, label: tab.label, icon: tab.icon, href: { pathname: tab.path, params: { teamId } } }))}>
       {children}
     </TabFrame>
   );

@@ -67,9 +67,9 @@ export default function HomeScreen() {
     Promise.all([
       api.from('tournaments').select('id', head).eq('is_public', true),
       api.from('teams').select('id', head),
-      api.from('player_profiles').select('id', head),
+      api.rpc('platform_player_count'),
     ]).then(([a, b, c]) => setStats([
-      { label: 'TOURNAMENTS', value: a.count ?? 0 }, { label: 'TEAMS', value: b.count ?? 0 }, { label: 'PLAYERS', value: c.count ?? 0 },
+      { label: 'TOURNAMENTS', value: a.count ?? 0 }, { label: 'TEAMS', value: b.count ?? 0 }, { label: 'PLAYERS', value: Number(c.data ?? 0) },
     ].filter((s) => s.value > 0)));
   }, []);
 

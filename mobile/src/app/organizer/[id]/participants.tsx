@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -9,14 +10,14 @@ import { portalCard } from '@/components/shell';
 import { Text } from '@/components/text';
 import { Empty, positionLabel, positionTone } from '@/components/tournament';
 import { Button, ErrorText, Loading, StatusPill } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, imageUrl } from '@/lib/api';
 import { radius, tint, useTheme } from '@/theme';
 
-type PlayerReg = { id: string; status: string; waitlist_position: number | null; player_profiles: { display_name: string; primary_position: string | null; place: string | null } | null };
+type PlayerReg = { id: string; status: string; waitlist_position: number | null; player_profiles: { display_name: string; primary_position: string | null; place: string | null; photo_path: string | null } | null };
 type TeamApp = { id: string; proposed_team_name: string; team_short_name: string | null; place: string | null; primary_color: string | null; secondary_color: string | null; status: string };
 type Category = { id: string; category_code: string; display_name: string; base_price: number };
 
-const ROUTES = [{ value: 'MAIN_AUCTION', label: 'Auction' }, { value: 'ICON_LOT', label: 'Icon lot' }, { value: 'SETTER_LOT', label: 'Setter lot' }] as const;
+const ROUTES = [{ value: 'MAIN_AUCTION', label: 'Auction pool' }, { value: 'ICON_LOT', label: 'Icon player' }, { value: 'SETTER_LOT', label: 'Setter player' }] as const;
 type Route = (typeof ROUTES)[number]['value'];
 
 /** Participant management for one tournament: players and team owners waiting for a decision. */
@@ -37,7 +38,7 @@ export default function OrganizerTournamentScreen() {
 
   const load = useCallback(async () => {
     const [p, tm, c, info, feeRes, payRes] = await Promise.all([
-      api.from('player_tournament_registrations').select('id,status,waitlist_position,player_profiles(display_name,primary_position,place)').eq('tournament_id', id).in('status', ['PENDING', 'CHANGES_REQUESTED']).order('created_at'),
+      api.from('player_tournament_registrations').select('id,status,waitlist_position,player_profiles(display_name,primary_position,place,photo_path)').eq('tournament_id', id).in('status', ['PENDING', 'CHANGES_REQUESTED']).order('created_at'),
       api.from('team_owner_applications').select('id,proposed_team_name,team_short_name,place,primary_color,secondary_color,status').eq('tournament_id', id).in('status', ['PENDING', 'CHANGES_REQUESTED']).order('created_at'),
       api.from('tournament_auction_categories').select('id,category_code,display_name,base_price').eq('tournament_id', id).order('display_order'),
       api.from('tournaments').select('name').eq('id', id).maybeSingle(),
@@ -102,11 +103,15 @@ export default function OrganizerTournamentScreen() {
             const position = r.player_profiles?.primary_position ?? null;
             const tone = positionTone(position, t);
             const display = r.player_profiles?.display_name ?? 'Player';
+            const photo = imageUrl('avatars', r.player_profiles?.photo_path);
+            const notPaid = unpaid('PLAYER', r.id);
+            const hint = !chosen ? 'Choose Auction pool, Icon player or Setter player to approve.' : needsPrice && !price[r.id] ? 'Choose a price category to approve.' : notPaid ? 'Mark the registration fee as paid or waived to approve.' : null;
             return (
               <View key={r.id} style={[portalCard(t), { gap: 12 }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                  <View style={{ width: 52, height: 52, borderRadius: radius.xl, backgroundColor: tint(tone, 0.12), alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: tone, fontSize: 18, fontWeight: '800' }}>{display.slice(0, 2).toUpperCase()}</Text>
+                  <View style={{ width: 52, height: 52, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: tint(tone, 0.12), alignItems: 'center', justifyContent: 'center' }}>
+                    {photo ? <Image source={{ uri: photo }} accessibilityLabel={`Photo of ${display}`} contentFit="cover" style={{ width: 52, height: 52 }} />
+                      : <Text style={{ color: tone, fontSize: 18, fontWeight: '800' }}>{display.slice(0, 2).toUpperCase()}</Text>}
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={{ color: t.text, fontSize: 17, fontWeight: '700' }}>{display}</Text>
@@ -116,13 +121,14 @@ export default function OrganizerTournamentScreen() {
                   {r.waitlist_position ? <StatusPill tone="warning" label={`Waitlist #${r.waitlist_position}`} /> : <StatusPill status={r.status} />}
                 </View>
                 <PaymentLine kind="PLAYER" registrationId={r.id} fee={fees.player} payment={paymentOf('PLAYER', r.id)} onChanged={load} />
-                <Choice label="Allocation route" value={chosen ?? ''} options={[...ROUTES]} onChange={(v) => setRoute({ ...route, [r.id]: v })} />
+                <Choice label="Add this player to" value={chosen ?? ''} options={[...ROUTES]} onChange={(v) => setRoute({ ...route, [r.id]: v })} />
                 {needsPrice ? (
                   <Choice label="Price category" value={price[r.id] ?? ''} options={categories.map((c) => ({ value: c.id, label: `${c.category_code} · ₹${c.base_price.toLocaleString('en-IN')}` }))} onChange={(v) => setPrice({ ...price, [r.id]: v })} />
                 ) : null}
+                {hint ? <Text style={{ color: t.textMuted, fontSize: 13 }}>{hint}</Text> : null}
                 {decisionButtons(
                   { key: `r${r.id}`, label: `Reject ${display}`, run: () => api.rpc('reject_player_registration', { p_registration_id: r.id }) },
-                  { key: `a${r.id}`, label: `Approve ${display}`, disabled: !chosen || (needsPrice && !price[r.id]) || unpaid('PLAYER', r.id), run: () => api.rpc('approve_player_registration', { p_registration_id: r.id, p_auction_category: chosen, p_auction_price_category_id: needsPrice ? price[r.id] : undefined }) },
+                  { key: `a${r.id}`, label: `Approve ${display}`, disabled: hint !== null, run: () => api.rpc('approve_player_registration', { p_registration_id: r.id, p_auction_category: chosen, p_auction_price_category_id: needsPrice ? price[r.id] : undefined }) },
                 )}
               </View>
             );

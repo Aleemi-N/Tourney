@@ -13,7 +13,9 @@ import { tint, useTheme } from '@/theme';
 
 type Team = { id: string; name: string; short_name: string | null; status: string; primary_color: string | null; secondary_color: string | null };
 type Squad = { id: string; team_id: string; player_id: string; acquisition_type: string; acquisition_amount: number | null; player_profiles: { display_name: string; primary_position: string | null } | null };
-type Eligible = { player_id: string; name: string; position: string | null };
+type Eligible = { player_id: string; name: string; position: string | null; category: string | null };
+
+const SPECIAL: Record<string, string> = { ICON_LOT: 'Icon player', SETTER_LOT: 'Setter player' };
 
 const ACQUISITION: Record<string, string> = { AUCTION: 'Auction', ICON_LOT: 'Icon lot', SETTER_LOT: 'Setter lot', MANUAL: 'Manual assignment', MANUAL_ASSIGNMENT: 'Manual assignment' };
 
@@ -32,7 +34,7 @@ export default function OrganizerTeams() {
     const [tm, sq, regs, settings] = await Promise.all([
       api.from('teams').select('id,name,short_name,status,primary_color,secondary_color').eq('tournament_id', id).order('name'),
       api.from('team_players').select('id,team_id,player_id,acquisition_type,acquisition_amount,player_profiles(display_name,primary_position)').eq('tournament_id', id).eq('status', 'ACTIVE'),
-      api.from('player_tournament_registrations').select('player_id,player_profiles(display_name,primary_position)').eq('tournament_id', id).eq('status', 'APPROVED'),
+      api.from('player_tournament_registrations').select('player_id,auction_category,player_profiles(display_name,primary_position)').eq('tournament_id', id).eq('status', 'APPROVED'),
       api.from('tournament_settings').select('min_squad_size,max_squad_size').eq('tournament_id', id).maybeSingle(),
     ]);
     const failure = tm.error ?? sq.error;
@@ -41,8 +43,10 @@ export default function OrganizerTeams() {
     const assigned = new Set(squad.map((s) => s.player_id));
     setTeams(tm.data as Team[]);
     setSquads(squad);
-    setEligible(((regs.data ?? []) as unknown as { player_id: string; player_profiles: { display_name: string; primary_position: string | null } | null }[])
-      .filter((r) => r.player_profiles && !assigned.has(r.player_id)).map((r) => ({ player_id: r.player_id, name: r.player_profiles!.display_name, position: r.player_profiles!.primary_position })));
+    setEligible(((regs.data ?? []) as unknown as { player_id: string; auction_category: string | null; player_profiles: { display_name: string; primary_position: string | null } | null }[])
+      .filter((r) => r.player_profiles && !assigned.has(r.player_id)).map((r) => ({ player_id: r.player_id, name: r.player_profiles!.display_name, position: r.player_profiles!.primary_position, category: r.auction_category }))
+      // Icon and setter players first: they are the ones usually placed by hand.
+      .sort((a, b) => Number(!!SPECIAL[b.category ?? '']) - Number(!!SPECIAL[a.category ?? ''])));
     setLimits({ min: (settings.data?.min_squad_size as number | undefined) ?? 0, max: (settings.data?.max_squad_size as number | null | undefined) ?? null });
   }, [id]);
   useEffect(() => { void load(); }, [load]);
@@ -130,7 +134,7 @@ function TeamCard({ tournamentId, team, squad, eligible, limits, setMessage, rel
               <View key={p.player_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tint(t.primary, 0.05), borderRadius: 14, padding: 10 }}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: t.text, fontSize: 14, fontWeight: '600' }}>{p.name}</Text>
-                  {p.position ? <Text style={{ color: t.textMuted, fontSize: 12 }}>{positionLabel(p.position)}</Text> : null}
+                  <Text style={{ color: t.textMuted, fontSize: 12 }}>{[SPECIAL[p.category ?? ''], p.position ? positionLabel(p.position) : null].filter(Boolean).join(' · ')}</Text>
                 </View>
                 <Button title="Assign" accessibilityLabel={`Assign ${p.name} to ${team.name}`} loading={busy === p.player_id} disabled={busy !== null}
                   onPress={() => void run(p.player_id, () => api.rpc('assign_player_manually', { p_tournament_id: tournamentId, p_team_id: team.id, p_player_id: p.player_id, p_acquisition_amount: 0 }), `${p.name} assigned to ${team.name}.`)} />

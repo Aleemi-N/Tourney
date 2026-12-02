@@ -1,5 +1,6 @@
+import { useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, G, Path, RadialGradient, Stop } from 'react-native-svg';
 import { Volleyball } from 'lucide-react-native';
 import { Text } from '@/components/text';
@@ -16,6 +17,28 @@ function useReduceMotion() {
     return () => sub.remove();
   }, []);
   return reduce;
+}
+
+// Endless animations cost battery: run them only while the home screen is on screen and the app is open, and let them
+// settle after a short while even then.
+const PLAY_MS = 20000;
+function useMotion() {
+  const reduce = useReduceMotion();
+  const focused = useIsFocused();
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
+    return () => sub.remove();
+  }, []);
+  const on = !reduce && focused && active;
+  useEffect(() => {
+    if (!on) return;
+    setExpired(false);
+    const id = setTimeout(() => setExpired(true), PLAY_MS);
+    return () => clearTimeout(id);
+  }, [on]);
+  return on && !expired;
 }
 
 /** Fades and lifts its children in after `delay` ms. */
@@ -89,20 +112,20 @@ export function playRally(m: Match, winner: Side): Match {
 /** A sample scoreboard that plays itself point by point — always in the dark TV look. */
 export function LiveScoreboard() {
   const d = palettes.dark;
-  const reduce = useReduceMotion();
+  const play = useMotion();
   const [m, setM] = useState(START);
   const pulse = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    if (reduce) return;
+    if (!play) return;
     const id = setInterval(() => setM((x) => playRally(x, Math.random() < 0.55 ? x.serving : (x.serving === 0 ? 1 : 0))), 1800);
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(pulse, { toValue: 0.3, duration: 700, useNativeDriver: true }),
       Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
     ]));
     loop.start();
-    return () => { clearInterval(id); loop.stop(); };
-  }, [reduce, pulse]);
+    return () => { clearInterval(id); loop.stop(); pulse.setValue(1); };
+  }, [play, pulse]);
 
   return (
     <View accessibilityLabel="Sample live scoreboard" style={{ backgroundColor: d.surface, borderColor: d.border, borderWidth: 1, borderRadius: 24, padding: 16, gap: 10, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 10 }}>
@@ -135,12 +158,12 @@ export function LiveScoreboard() {
 
 /** A court in perspective with a rally going over the net, and a "Sold" auction card. Decorative. */
 export function CourtScene({ primary, text, surface, border, success, muted }: { primary: string; text: string; surface: string; border: string; success: string; muted: string }) {
-  const reduce = useReduceMotion();
+  const play = useMotion();
   const t = useRef(new Animated.Value(0)).current;
   const stamp = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (reduce) { t.setValue(0.5); stamp.setValue(1); return; }
+    if (!play) { t.stopAnimation(); stamp.stopAnimation(); stamp.setValue(1); return; }
     const rally = Animated.loop(Animated.timing(t, { toValue: 1, duration: 3200, easing: Easing.linear, useNativeDriver: true }));
     const sold = Animated.loop(Animated.sequence([
       Animated.timing(stamp, { toValue: 1, duration: 350, easing: Easing.out(Easing.back(2)), useNativeDriver: true }),
@@ -150,7 +173,7 @@ export function CourtScene({ primary, text, surface, border, success, muted }: {
     ]));
     rally.start(); sold.start();
     return () => { rally.stop(); sold.stop(); };
-  }, [reduce, t, stamp]);
+  }, [play, t, stamp]);
 
   // The ball's path: served from the left, over the net, dug on the right, back over.
   const steps = [0, 0.25, 0.5, 0.75, 1];
@@ -208,15 +231,15 @@ const TICKER = ['Live scoring', 'Player auctions', 'Lot draw', 'Fixtures', 'Stan
 
 /** An endless strip of feature names, drawn twice so the loop has no seam. */
 export function Marquee({ background, color }: { background: string; color: string }) {
-  const reduce = useReduceMotion();
+  const play = useMotion();
   const [width, setWidth] = useState(0);
   const x = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (reduce || !width) return;
+    if (!play || !width) return;
     const loop = Animated.loop(Animated.timing(x, { toValue: -width, duration: width * 25, easing: Easing.linear, useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
-  }, [reduce, width, x]);
+  }, [play, width, x]);
 
   const row = (key: string, measure?: boolean) => (
     <View key={key} onLayout={measure ? (e) => setWidth(e.nativeEvent.layout.width) : undefined} style={{ flexDirection: 'row', alignItems: 'center' }}>

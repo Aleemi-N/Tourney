@@ -1,6 +1,6 @@
 import QRCode from 'qrcode';
 import { useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Share, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { Text } from '@/components/text';
 import { Button, ErrorText } from '@/components/ui';
@@ -40,7 +40,10 @@ export function QrCard({ title, subtitle, value, fileName }: { title: string; su
         <Text style={{ color: '#475569', fontSize: 11, textAlign: 'center' }}>{value}</Text>
       </View>
       {error ? <ErrorText>{error}</ErrorText> : null}
-      <Button tone="secondary" title="Share or print QR" accessibilityLabel={`Share QR for ${title}`} onPress={() => { setError(null); shareView(card.current, fileName, title).catch((e) => setError(e instanceof Error ? e.message : 'Could not share.')); }} />
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1 }}><Button title="Share link" accessibilityLabel={`Share link for ${title}`} onPress={() => void Share.share({ message: `${title}\n${value}` }).catch(() => setError('Could not open the share sheet.'))} /></View>
+        <View style={{ flex: 1 }}><Button tone="secondary" title="Share QR" accessibilityLabel={`Share QR for ${title}`} onPress={() => { setError(null); shareView(card.current, fileName, title).catch((e) => setError(e instanceof Error ? e.message : 'Could not share.')); }} /></View>
+      </View>
     </View>
   );
 }

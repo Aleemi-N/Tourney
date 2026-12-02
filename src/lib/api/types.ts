@@ -2512,6 +2512,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      platform_player_count: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       post_announcement: {
         Args: {
             p_tournament_id: string | null

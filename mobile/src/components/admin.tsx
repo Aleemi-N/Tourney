@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
+import { CircleCheck, LayoutDashboard, ScrollText, Trophy, UserCog } from 'lucide-react-native';
 import { TabFrame } from '@/components/tab-frame';
 import { Text } from '@/components/text';
 import { Empty } from '@/components/tournament';
@@ -11,11 +12,11 @@ import { useTheme } from '@/theme';
 import { View } from 'react-native';
 
 const TABS = [
-  { key: 'index', label: 'Overview', path: '/admin' },
-  { key: 'approvals', label: 'Approvals', path: '/admin/approvals' },
-  { key: 'tournaments', label: 'Tournaments', path: '/admin/tournaments' },
-  { key: 'organizers', label: 'Organizers', path: '/admin/organizers' },
-  { key: 'audit', label: 'Audit log', path: '/admin/audit' },
+  { key: 'index', label: 'Overview', path: '/admin', icon: LayoutDashboard },
+  { key: 'approvals', label: 'Approvals', path: '/admin/approvals', icon: CircleCheck },
+  { key: 'tournaments', label: 'Tournaments', path: '/admin/tournaments', icon: Trophy },
+  { key: 'organizers', label: 'Organizers', path: '/admin/organizers', icon: UserCog },
+  { key: 'audit', label: 'Audit log', path: '/admin/audit', icon: ScrollText },
 ] as const;
 export type AdminTab = (typeof TABS)[number]['key'];
 
@@ -47,7 +48,7 @@ export function AdminFrame({ current, title, subtitle, children }: { current: Ad
   }
   return (
     <TabFrame role="Super Admin" backLabel="Back to Account" backHref="/account" title={title} subtitle={subtitle} current={current}
-      tabs={TABS.map((tab) => ({ key: tab.key, label: tab.label, href: tab.path }))}>
+      tabs={TABS.map((tab) => ({ key: tab.key, label: tab.label, icon: tab.icon, href: tab.path }))}>
       {children}
     </TabFrame>
   );

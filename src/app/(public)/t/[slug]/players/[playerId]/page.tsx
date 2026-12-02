@@ -24,7 +24,7 @@ export default async function PublicPlayerStatsPage({ params }: Props) {
   const { data, error } = await api.rpc('get_player_stats', { p_player_id: playerId });
   if (error || !data) notFound();
   const { player, teams, stats } = data as unknown as PlayerStats;
-  const photoUrl = player.photo_path ? api.storage.from('player-photos').getPublicUrl(player.photo_path).data.publicUrl : null;
+  const photoUrl = player.photo_path ? api.storage.from('avatars').getPublicUrl(player.photo_path).data.publicUrl : null;
 
   return (
     <PublicTournamentFrame slug={slug} name={tournament.name} logoUrl={tournament.logoUrl} status={tournament.status}>

@@ -42,7 +42,11 @@ export function TournamentDiscoveryCard({ tournament }: DiscoveryTournamentProps
         let display = 'REGISTRATION CLOSED';
         let colorClass = 'text-unsold bg-unsold/10 border-unsold/20';
 
-        if (format === 'AUCTION_LEAGUE' || format === 'LEAGUE') {
+        // Visitors can't read tournament_settings (policy), so the status alone decides: it is open.
+        if (!settings) {
+          display = 'REGISTRATION OPEN';
+          colorClass = 'text-primary bg-primary/10 border-primary/20';
+        } else if (format === 'AUCTION_LEAGUE' || format === 'LEAGUE') {
           if (teamOpen) {
             display = 'TEAM REGISTRATION OPEN';
             colorClass = 'text-primary bg-primary/10 border-primary/20';

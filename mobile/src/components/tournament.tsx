@@ -11,7 +11,7 @@ import { radius, tint, useIsDark, useTheme, type Palette } from '@/theme';
 
 export type TournamentInfo = {
   id: string; name: string; slug: string; sport: string | null; format: string | null; venue: string | null; description: string | null;
-  start_date: string | null; end_date: string | null; status: string; primary_color: string | null;
+  start_date: string | null; end_date: string | null; status: string; primary_color: string | null; league_mode?: string | null;
 };
 export type TeamInfo = { id: string; name: string; short_name: string | null; place: string | null; primary_color: string | null; secondary_color: string | null };
 
@@ -32,8 +32,10 @@ export function useTournament(slug: string) {
       const { data, error: e } = await api.from('public_tournament_view')
         .select('id,name,slug,sport,format,venue,description,start_date,end_date,status,primary_color').eq('slug', slug).maybeSingle();
       if (e) return setError(e.message);
-      setTournament((data as TournamentInfo | null) ?? null);
-      if (!data) return;
+      if (!data) return setTournament(null);
+      // The public view has no league_mode; the tournaments row is readable by visitors.
+      const mode = await api.from('tournaments').select('league_mode').eq('id', (data as TournamentInfo).id).maybeSingle();
+      setTournament({ ...(data as TournamentInfo), league_mode: (mode.data?.league_mode as string | null | undefined) ?? null });
       const t = await api.from('public_team_view').select('id,name,short_name,place,primary_color,secondary_color').eq('tournament_id', (data as TournamentInfo).id).order('name');
       setTeams((t.data as TeamInfo[]) ?? []);
     })();

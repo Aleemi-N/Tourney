@@ -96,7 +96,7 @@ export default async function PublicPlayersPage({ params }: Props) {
 
             // Safe photo resolution
             const photoUrl = player.photo_path
-              ? api.storage.from('player-photos').getPublicUrl(player.photo_path).data.publicUrl
+              ? api.storage.from('avatars').getPublicUrl(player.photo_path).data.publicUrl
               : null;
 
             const team = teamName(player.team_id);
