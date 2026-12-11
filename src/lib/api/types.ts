@@ -2349,6 +2349,14 @@ export type Database = {
           }
         Returns: { user_id: string; display_name: string; email: string; avatar_path: string; roles: string[]; membership_status: string; is_primary_organizer: boolean }[]
       }
+      import_players_from_tournament: {
+        Args: {
+            p_target: string | null
+            p_source: string | null
+            p_player_ids?: string[] | null
+          }
+        Returns: Json
+      }
       initialize_organizer_onboarding: {
         Args: {
             p_full_name: string | null

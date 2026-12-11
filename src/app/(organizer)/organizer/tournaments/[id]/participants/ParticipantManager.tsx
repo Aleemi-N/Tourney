@@ -12,7 +12,7 @@ import {
 } from '@/app/actions/participants';
 import { classifyAuctionPlayerAction } from '@/app/actions/auction';
 import Image from 'next/image';
-import { Loader2, Tag, RefreshCcw, UserPlus } from 'lucide-react';
+import { History, Loader2, Tag, RefreshCcw, UserPlus } from 'lucide-react';
 import { LockClosedIcon } from '@heroicons/react/24/outline';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/api/client';
@@ -22,6 +22,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { PlayerDetailModal, PlayerDetailData } from '@/components/player/PlayerDetailModal';
 import { downloadAllPlayerCardsZip } from '@/lib/generate-player-card';
 import { AddPlayerModal } from './AddPlayerModal';
+import { ImportPlayersModal } from './ImportPlayersModal';
 import { DownloadCardsModal } from './DownloadCardsModal';
 
 const containerVariants = {
@@ -217,6 +218,7 @@ export function ParticipantManager({
 
   // Manual add player modal
   const [showAddPlayer, setShowAddPlayer] = useState(false);
+  const [showImport, setShowImport] = useState(false);
 
   const router = useRouter();
 
@@ -438,6 +440,18 @@ export function ParticipantManager({
             >
               <UserPlus className="h-4 w-4" />
               <span>Add Player</span>
+            </button>
+          )}
+
+          {tab === 'PLAYERS' && (
+            <button
+              type="button"
+              onClick={() => setShowImport(true)}
+              className="flex items-center gap-2 rounded-xl border border-border bg-surface-raised px-4 py-2.5 text-xs font-black uppercase tracking-wider text-text-primary shadow-sm transition-all active:scale-95"
+              title="Add players from one of your earlier tournaments"
+            >
+              <History className="h-4 w-4" />
+              <span>From past tournament</span>
             </button>
           )}
 
@@ -899,6 +913,8 @@ export function ParticipantManager({
         auctionCategories={auctionCategories}
         api={api}
       />
+
+      <ImportPlayersModal tournamentId={tournament.id} open={showImport} onClose={() => setShowImport(false)} />
 
       {/* Add Player Modal */}
       <AddPlayerModal

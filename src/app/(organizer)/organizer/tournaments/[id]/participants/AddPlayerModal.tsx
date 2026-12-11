@@ -15,7 +15,7 @@ const POSITIONS = [
   { value: 'OPPOSITE',       label: 'Opposite' },
   { value: 'SETTER',         label: 'Setter' },
   { value: 'LIBERO',         label: 'Libero' },
-  { value: 'RIGHT_SIDE',     label: 'Right Side' },
+  { value: 'UNIVERSAL',      label: 'Universal' }, // the database's list: no RIGHT_SIDE
 ];
 
 const JERSEY_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL']; // must match the database check on player_profiles.jersey_size

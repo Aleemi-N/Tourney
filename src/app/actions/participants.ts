@@ -132,6 +132,25 @@ export async function rejectTeamOwnerAction(applicationId: string, notes?: strin
   return { success: true };
 }
 
+// ─── Players from an earlier tournament ─────────────────────────────────────────
+
+const IMPORT_ERRORS: Record<string, string> = {
+  UNAUTHORIZED: 'You need to be an organizer of both tournaments.',
+  SAME_TOURNAMENT: 'Choose a different tournament to import from.',
+  TOURNAMENT_NOT_OPEN: 'Players can be added only while the tournament is open, in preparation or live.',
+};
+
+/** Adds the chosen approved players of `sourceId` to `targetId` as Pending; returns how many were added and skipped. */
+export async function importPlayersAction(targetId: string, sourceId: string, playerIds: string[]) {
+  const api = await createClient();
+  const { data, error } = await api.rpc('import_players_from_tournament', { p_target: targetId, p_source: sourceId, p_player_ids: playerIds });
+  if (error) return { error: 'Unable to import players. Please try again.' };
+  const result = data as { ok: boolean; code?: string; added?: number; skipped?: number } | null;
+  if (!result?.ok) return { error: IMPORT_ERRORS[result?.code ?? ''] ?? 'Unable to import players. Please try again.' };
+  revalidatePath('/organizer/tournaments/[id]/participants', 'page');
+  return { added: result.added ?? 0, skipped: result.skipped ?? 0 };
+}
+
 // ─── Manual player registration (organizer adds a player directly) ─────────────
 
 export interface ManualRegisterPayload {
@@ -176,9 +195,9 @@ export async function manualRegisterPlayerAction(payload: ManualRegisterPayload)
   });
 
   if (error) {
-    // A database rule's own refusal (RAISE EXCEPTION) is written for people: show it. A refused value gets a plain hint.
-    if (error.code === 'P0001' && error.message) return { error: error.message };
+    // Database text never reaches the screen (project rule); known refusals get their own message.
     if (error.message?.includes('jersey_size')) return { error: 'Choose a jersey size from the list.' };
+    if (error.message?.includes('_position_check')) return { error: 'Choose a position from the list.' };
     if (error.code === '23514' || error.code === '22P02') return { error: 'One of the details is not valid. Check the jersey number, size and height.' };
     return { error: 'Unable to add player. Please try again.' };
   }
