@@ -176,6 +176,10 @@ export async function manualRegisterPlayerAction(payload: ManualRegisterPayload)
   });
 
   if (error) {
+    // A database rule's own refusal (RAISE EXCEPTION) is written for people: show it. A refused value gets a plain hint.
+    if (error.code === 'P0001' && error.message) return { error: error.message };
+    if (error.message?.includes('jersey_size')) return { error: 'Choose a jersey size from the list.' };
+    if (error.code === '23514' || error.code === '22P02') return { error: 'One of the details is not valid. Check the jersey number, size and height.' };
     return { error: 'Unable to add player. Please try again.' };
   }
 

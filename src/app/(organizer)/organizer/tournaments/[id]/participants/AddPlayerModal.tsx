@@ -18,7 +18,7 @@ const POSITIONS = [
   { value: 'RIGHT_SIDE',     label: 'Right Side' },
 ];
 
-const JERSEY_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+const JERSEY_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL']; // must match the database check on player_profiles.jersey_size
 
 interface AddPlayerModalProps {
   tournamentId: string;

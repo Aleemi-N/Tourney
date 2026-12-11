@@ -11,7 +11,7 @@ export type JerseyRow = {
   jerseySize: string | null;
 };
 
-const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+const SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL']; // the database's own list (player_profiles.jersey_size)
 const NO_SIZE = 'Not given';
 
 const clean = (value: string | number | null | undefined) => (value === null || value === undefined ? '' : String(value).trim());
