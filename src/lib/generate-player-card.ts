@@ -25,6 +25,9 @@ export interface PlayerCardData {
   highestBidTeamName?: string | null;
   currentlyBiddingTeamName?: string | null;
   bidCount?: number;
+  tournamentName?: string | null;
+  /** Number in the auction queue, shown as #07. */
+  auctionNumber?: number | null;
 }
 
 type CardProfile = Partial<PlayerCardData> & { id?: string };
@@ -43,392 +46,218 @@ function cardProfile(raw: CardSourcePlayer): CardProfile {
   return joined || raw.profile || raw;
 }
 
-/**
- * Draws an 8-point starburst background path for placeholder cards.
- */
-function drawStarburst(ctx: CanvasRenderingContext2D, cx: number, cy: number, outerRadius: number, innerRadius: number, points: number = 8) {
-  ctx.beginPath();
-  for (let i = 0; i < points * 2; i++) {
-    const radius = i % 2 === 0 ? outerRadius : innerRadius;
-    const angle = (i * Math.PI) / points - Math.PI / 2;
-    const x = cx + Math.cos(angle) * radius;
-    const y = cy + Math.sin(angle) * radius;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+const GOLD = '#e5a93c';
+const INK = '#0b0d14';
+const W = 1080;
+const H = 1350;
+const PHOTO_H = 940;
+
+function money(n: number) {
+  return `₹${Number(n).toLocaleString('en-IN')}`;
+}
+
+/** Largest font size (down to min) at which text fits maxWidth. */
+function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: string, max: number, min: number, maxWidth: number) {
+  let size = max;
+  for (; size > min; size -= 2) {
+    ctx.font = `${weight} ${size}px sans-serif`;
+    if (ctx.measureText(text).width <= maxWidth) break;
   }
-  ctx.closePath();
+  ctx.font = `${weight} ${size}px sans-serif`;
+  return size;
+}
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  const img = new window.Image();
+  img.crossOrigin = 'anonymous';
+  img.src = url;
+  return img.decode().then(() => img);
+}
+
+/** Draws img to fill the box without stretching (like CSS object-fit: cover), keeping faces near the top. */
+function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const sw = w / scale;
+  const sh = h / scale;
+  const sx = (img.naturalWidth - sw) / 2;
+  const sy = Math.max(0, (img.naturalHeight - sh) * 0.2);
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
 /**
- * Generates an HTMLCanvasElement matching the reference card design exactly.
+ * Player auction card: a 1080×1350 portrait poster (fits WhatsApp/Instagram).
+ * Never shows the phone number: these cards get shared publicly.
  */
 export async function generatePlayerCardCanvas(
   player: PlayerCardData,
   api: PublicStorageClient
 ): Promise<HTMLCanvasElement> {
   const canvas = document.createElement('canvas');
-  canvas.width = 1200;
-  canvas.height = 1020;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable');
 
-  // Background Gradient (Dark Gold & Charcoal Sheen)
-  const bg = ctx.createLinearGradient(0, 0, 1200, 1020);
-  bg.addColorStop(0, '#121420');
-  bg.addColorStop(0.5, '#0a0b12');
-  bg.addColorStop(1, '#050608');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1200, 1020);
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, 0, W, H);
 
-  // Subtle Diagonal Ray Background
-  ctx.fillStyle = 'rgba(229, 169, 60, 0.03)';
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(1200, 510);
-  ctx.lineTo(1200, 1020);
-  ctx.lineTo(0, 1020);
-  ctx.closePath();
-  ctx.fill();
-
-  // Outer Gold Border with Rounded Corners
-  ctx.strokeStyle = '#e5a93c';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.roundRect(30, 30, 1140, 960, 36);
-  ctx.stroke();
-
-  // Inner subtle border
-  ctx.strokeStyle = 'rgba(229, 169, 60, 0.25)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.roundRect(42, 42, 1116, 936, 28);
-  ctx.stroke();
-
-  // ── HEADER ──────────────────────────────────────────────────────────────────
-  // Top Left: Volleyball Logo Circle
-  ctx.fillStyle = '#000000';
-  ctx.strokeStyle = '#e5a93c';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(90, 95, 28, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '24px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('🏐', 90, 103);
-
-  // Tournament Title
-  ctx.fillStyle = '#e5a93c';
-  ctx.font = '900 18px sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('VOLLEYBALL', 132, 90);
-  ctx.fillStyle = '#d4af37';
-  ctx.font = '800 14px sans-serif';
-  ctx.fillText('TOURNAMENT', 132, 108);
-
-  // Top Right: LIVE AUCTION Pill
-  ctx.fillStyle = '#e11d48';
-  ctx.beginPath();
-  ctx.roundRect(920, 75, 210, 42, 21);
-  ctx.fill();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 15px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('● LIVE AUCTION', 1025, 102);
-
-  // Top Divider Line
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(60, 140);
-  ctx.lineTo(1140, 140);
-  ctx.stroke();
-
-  // ── MIDDLE SECTION ─────────────────────────────────────────────────────────
-  // Left: Photo Container Box
-  const photoBoxX = 60;
-  const photoBoxY = 175;
-  const photoBoxW = 440;
-  const photoBoxH = 440;
-
-  // Photo Box Background & Border
-  ctx.fillStyle = '#10121a';
-  ctx.strokeStyle = '#e5a93c';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.roundRect(photoBoxX, photoBoxY, photoBoxW, photoBoxH, 32);
-  ctx.fill();
-  ctx.stroke();
-
-  // Vertical "PLAYER CARD" text along left edge of photo box
-  ctx.save();
-  ctx.translate(photoBoxX + 16, photoBoxY + photoBoxH - 24);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillStyle = 'rgba(229, 169, 60, 0.4)';
-  ctx.font = '800 12px sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('PLAYER CARD', 0, 0);
-  ctx.restore();
-
-  // Italic Player Number (Top-Left inside photo box)
-  ctx.fillStyle = '#e5a93c';
-  ctx.font = '900 italic 52px sans-serif';
-  ctx.textAlign = 'left';
-  const lotNum = String(player.attempt_number || 1).padStart(2, '0');
-  ctx.fillText(lotNum, photoBoxX + 36, photoBoxY + 64);
-
-  // Photo / Avatar inside Photo Box
+  // ── Photo (top), faded into the background ────────────────────────────────
   const photoUrl = player.photo_path ? resolvePublicStorageUrl(api, 'avatars', player.photo_path) : null;
-  const initial = player.display_name.trim().charAt(0).toUpperCase() || 'P';
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(photoBoxX + 12, photoBoxY + 12, photoBoxW - 24, photoBoxH - 24, 24);
-  ctx.clip();
-
+  let drewPhoto = false;
   if (photoUrl) {
     try {
-      const img = new window.Image();
-      img.crossOrigin = 'anonymous';
-      img.src = photoUrl;
-      await img.decode();
-      ctx.drawImage(img, photoBoxX + 12, photoBoxY + 12, photoBoxW - 24, photoBoxH - 24);
+      drawCover(ctx, await loadImage(photoUrl), 0, 0, W, PHOTO_H);
+      drewPhoto = true;
     } catch {
-      // Starburst fallback
-      ctx.fillStyle = '#1c170d';
-      ctx.fillRect(photoBoxX, photoBoxY, photoBoxW, photoBoxH);
-      ctx.fillStyle = 'rgba(229, 169, 60, 0.15)';
-      drawStarburst(ctx, photoBoxX + photoBoxW / 2, photoBoxY + photoBoxH / 2, 200, 40, 8);
-      ctx.fill();
-
-      ctx.fillStyle = '#e5a93c';
-      ctx.font = '900 140px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(initial, photoBoxX + photoBoxW / 2, photoBoxY + photoBoxH / 2 + 45);
+      // fall through to the initial
     }
-  } else {
-    // Starburst fallback
-    ctx.fillStyle = '#1c170d';
-    ctx.fillRect(photoBoxX, photoBoxY, photoBoxW, photoBoxH);
-    ctx.fillStyle = 'rgba(229, 169, 60, 0.15)';
-    drawStarburst(ctx, photoBoxX + photoBoxW / 2, photoBoxY + photoBoxH / 2, 200, 40, 8);
-    ctx.fill();
-
-    ctx.fillStyle = '#e5a93c';
-    ctx.font = '900 140px sans-serif';
+  }
+  if (!drewPhoto) {
+    const g = ctx.createRadialGradient(W / 2, 380, 40, W / 2, 380, 620);
+    g.addColorStop(0, '#2a2312');
+    g.addColorStop(1, INK);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, PHOTO_H);
+    ctx.fillStyle = 'rgba(229,169,60,0.85)';
+    ctx.font = '900 300px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(initial, photoBoxX + photoBoxW / 2, photoBoxY + photoBoxH / 2 + 45);
+    ctx.fillText(player.display_name.trim().charAt(0).toUpperCase() || 'P', W / 2, 500);
   }
-  ctx.restore();
+  const fade = ctx.createLinearGradient(0, 480, 0, PHOTO_H);
+  fade.addColorStop(0, 'rgba(11,13,20,0)');
+  fade.addColorStop(0.65, 'rgba(11,13,20,0.85)');
+  fade.addColorStop(1, INK);
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 480, W, PHOTO_H - 480);
+  const topShade = ctx.createLinearGradient(0, 0, 0, 200);
+  topShade.addColorStop(0, 'rgba(11,13,20,0.75)');
+  topShade.addColorStop(1, 'rgba(11,13,20,0)');
+  ctx.fillStyle = topShade;
+  ctx.fillRect(0, 0, W, 200);
 
-  // Re-draw photo box border over photo edges
-  ctx.strokeStyle = '#e5a93c';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.roundRect(photoBoxX, photoBoxY, photoBoxW, photoBoxH, 32);
-  ctx.stroke();
-
-  // Re-draw Lot Number over photo box
-  ctx.fillStyle = '#e5a93c';
-  ctx.font = '900 italic 52px sans-serif';
+  // ── Header: tournament + auction number ──────────────────────────────────
   ctx.textAlign = 'left';
-  ctx.fillText(lotNum, photoBoxX + 36, photoBoxY + 64);
-
-  // Right Side: Details
-  const rightX = 540;
-
-  // Name (Large Bold Italic Text)
+  ctx.fillStyle = GOLD;
+  ctx.font = '800 22px sans-serif';
+  ctx.fillText('PLAYER AUCTION', 64, 86);
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 italic 48px sans-serif';
-  ctx.textAlign = 'left';
-  
-  const nameUpper = player.display_name.toUpperCase();
-  const words = nameUpper.split(' ');
-  if (words.length > 1 && nameUpper.length > 14) {
-    ctx.fillText(words.slice(0, Math.ceil(words.length / 2)).join(' '), rightX, photoBoxY + 50);
-    ctx.fillText(words.slice(Math.ceil(words.length / 2)).join(' '), rightX, photoBoxY + 105);
-  } else {
-    ctx.fillText(nameUpper, rightX, photoBoxY + 65);
+  fitFont(ctx, (player.tournamentName || 'Volleyball League').toUpperCase(), '900', 34, 20, 700);
+  ctx.fillText((player.tournamentName || 'Volleyball League').toUpperCase(), 64, 128);
+
+  if (player.auctionNumber) {
+    const label = `#${String(player.auctionNumber).padStart(2, '0')}`;
+    ctx.font = '900 54px sans-serif';
+    const bw = ctx.measureText(label).width + 48;
+    ctx.fillStyle = GOLD;
+    ctx.beginPath();
+    ctx.roundRect(W - 64 - bw, 58, bw, 84, 20);
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'center';
+    ctx.fillText(label, W - 64 - bw / 2, 120);
   }
 
-  // Player ID
-  const shortId = player.id ? player.id.substring(0, 8).toUpperCase() : 'GENUINE';
-  ctx.fillStyle = '#e5a93c';
-  ctx.font = '800 16px sans-serif';
+  // ── Name + positions ─────────────────────────────────────────────────────
+  const name = player.display_name.toUpperCase();
   ctx.textAlign = 'left';
-  ctx.fillText(`PLAYER ID: VCA-${shortId}`, rightX, photoBoxY + 140);
+  ctx.fillStyle = '#ffffff';
+  const nameY = 910;
+  const words = name.split(/\s+/);
+  ctx.font = '900 96px sans-serif';
+  if (ctx.measureText(name).width > 952 && words.length > 1) {
+    const half = Math.ceil(words.length / 2);
+    const [a, b] = [words.slice(0, half).join(' '), words.slice(half).join(' ')];
+    const size = Math.min(fitFont(ctx, a, '900', 88, 44, 952), fitFont(ctx, b, '900', 88, 44, 952));
+    ctx.font = `900 ${size}px sans-serif`;
+    ctx.fillText(a, 64, nameY - size);
+    ctx.fillText(b, 64, nameY);
+  } else {
+    fitFont(ctx, name, '900', 96, 44, 952);
+    ctx.fillText(name, 64, nameY);
+  }
 
-  // 4 Stat Rows with Gold Icon Circles
-  const statRows = [
-    { label: 'POSITION', value: player.primary_position ? formatVolleyballPosition(player.primary_position) : 'OPPOSITE', icon: '👤' },
-    { label: 'PLAYING STYLE', value: player.secondary_position ? formatVolleyballPosition(player.secondary_position) : 'ATTACKER', icon: '✋' },
-    { label: 'CATEGORY', value: player.category_code || 'A', icon: '🏅' },
-    { label: 'PHONE NO.', value: player.phone || '5550000004', icon: '📞' },
-  ];
-
-  let currentY = photoBoxY + 185;
-  statRows.forEach((row) => {
-    // Circle Icon
-    ctx.fillStyle = 'rgba(229, 169, 60, 0.1)';
-    ctx.strokeStyle = '#e5a93c';
-    ctx.lineWidth = 1.5;
+  const positions = [player.primary_position, player.secondary_position]
+    .filter((p): p is string => !!p)
+    .map((p) => formatVolleyballPosition(p).toUpperCase())
+    .filter((p, i, all) => all.indexOf(p) === i);
+  let chipX = 64;
+  ctx.font = '800 26px sans-serif';
+  positions.forEach((label, i) => {
+    const cw = ctx.measureText(label).width + 44;
+    ctx.fillStyle = i === 0 ? GOLD : 'rgba(255,255,255,0.08)';
+    ctx.strokeStyle = i === 0 ? GOLD : 'rgba(255,255,255,0.3)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(rightX + 24, currentY + 18, 22, 0, Math.PI * 2);
+    ctx.roundRect(chipX, 942, cw, 54, 27);
     ctx.fill();
     ctx.stroke();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '16px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(row.icon, rightX + 24, currentY + 24);
-
-    // Label & Value
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-    ctx.font = '800 12px sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(row.label, rightX + 60, currentY + 14);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 20px sans-serif';
-    ctx.fillText(row.value, rightX + 60, currentY + 36);
-
-    currentY += 62;
+    ctx.fillStyle = i === 0 ? INK : '#ffffff';
+    ctx.fillText(label, chipX + 22, 978);
+    chipX += cw + 14;
   });
 
-  // ── BOTTOM SECTION: BIDDING CONTAINER ─────────────────────────────────────
-  const bidBoxX = 60;
-  const bidBoxY = 645;
-  const bidBoxW = 1080;
-  const bidBoxH = 175;
+  // ── Stats panel ──────────────────────────────────────────────────────────
+  const stats: { label: string; value: string; gold?: boolean }[] = [];
+  if (player.category_code) stats.push({ label: 'CATEGORY', value: player.category_code, gold: true });
+  if (player.base_price != null) stats.push({ label: 'BASE PRICE', value: money(player.base_price) });
+  if (player.place) stats.push({ label: 'PLACE', value: player.place });
+  else if (player.height_cm) stats.push({ label: 'HEIGHT', value: `${player.height_cm} cm` });
+  else if (player.jersey_number) stats.push({ label: 'JERSEY', value: `#${player.jersey_number}` });
 
-  ctx.fillStyle = '#0a0c14';
-  ctx.strokeStyle = 'rgba(229, 169, 60, 0.4)';
+  const panelY = 1040;
+  const panelH = 170;
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  ctx.strokeStyle = 'rgba(229,169,60,0.45)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(bidBoxX, bidBoxY, bidBoxW, bidBoxH, 28);
+  ctx.roundRect(64, panelY, W - 128, panelH, 28);
   ctx.fill();
   ctx.stroke();
 
-  // Left Column: Base Price
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-  ctx.font = '800 14px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('BASE PRICE', 230, bidBoxY + 55);
+  if (stats.length) {
+    const colW = (W - 128) / stats.length;
+    stats.forEach((st, i) => {
+      const cx = 64 + colW * i + colW / 2;
+      if (i > 0) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(64 + colW * i, panelY + 32);
+        ctx.lineTo(64 + colW * i, panelY + panelH - 32);
+        ctx.stroke();
+      }
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.font = '800 22px sans-serif';
+      ctx.fillText(st.label, cx, panelY + 60);
+      ctx.fillStyle = st.gold ? GOLD : '#ffffff';
+      fitFont(ctx, st.value, '900', 56, 26, colW - 40);
+      ctx.fillText(st.value, cx, panelY + 128);
+    });
+  }
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 42px sans-serif';
-  const basePriceText = player.base_price != null ? `₹${Number(player.base_price).toLocaleString('en-IN')}` : '₹500';
-  ctx.fillText(basePriceText, 230, bidBoxY + 115);
+  // Live bid, only when the card is made during the auction.
+  if (player.highestBidAmount) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = GOLD;
+    ctx.font = '900 30px sans-serif';
+    const who = player.highestBidTeamName ? `  ·  ${player.highestBidTeamName.toUpperCase()}` : '';
+    ctx.fillText(`CURRENT BID ${money(player.highestBidAmount)}${who}`, W / 2, 1262);
+  }
 
-  // Divider Line Left
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(380, bidBoxY + 30);
-  ctx.lineTo(380, bidBoxY + 145);
-  ctx.stroke();
-
-  // Center Column: CURRENT BID Gold Highlight Pill
-  const pillW = 440;
-  const pillH = 115;
-  const pillX = 380 + (440 - pillW) / 2 + 10;
-  const pillY = bidBoxY + 30;
-
-  ctx.fillStyle = '#e5a93c';
-  ctx.beginPath();
-  ctx.roundRect(400, pillY, 400, pillH, 24);
-  ctx.fill();
-
-  ctx.fillStyle = '#000000';
-  ctx.font = '900 13px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('CURRENT BID', 600, pillY + 32);
-
-  ctx.fillStyle = '#000000';
-  ctx.font = '900 italic 44px sans-serif';
-  const bidText = player.highestBidAmount ? `₹${Number(player.highestBidAmount).toLocaleString('en-IN')}` : 'NO BIDS';
-  ctx.fillText(bidText, 600, pillY + 84);
-
-  // Divider Line Right
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(820, bidBoxY + 30);
-  ctx.lineTo(820, bidBoxY + 145);
-  ctx.stroke();
-
-  // Right Column: BID COUNT
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-  ctx.font = '800 14px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('BID COUNT', 970, bidBoxY + 55);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 38px sans-serif';
-  ctx.fillText(`🔨 ${player.bidCount ?? 0}`, 970, bidBoxY + 115);
-
-  // ── FOOTER SECTION: HIGHEST BIDDER & CURRENTLY BIDDING ─────────────────────
-  const footBoxX = 60;
-  const footBoxY = 840;
-  const footBoxW = 1080;
-  const footBoxH = 120;
-
-  ctx.fillStyle = '#0a0c14';
-  ctx.strokeStyle = 'rgba(229, 169, 60, 0.4)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(footBoxX, footBoxY, footBoxW, footBoxH, 24);
-  ctx.fill();
-  ctx.stroke();
-
-  // Left: Highest Bidder
-  ctx.fillStyle = 'rgba(229, 169, 60, 0.1)';
-  ctx.strokeStyle = '#e5a93c';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(120, footBoxY + 60, 26, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '20px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('🛡️', 120, footBoxY + 67);
-
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-  ctx.font = '800 12px sans-serif';
+  // ── Footer + frame ───────────────────────────────────────────────────────
   ctx.textAlign = 'left';
-  ctx.fillText('HIGHEST BIDDER', 160, footBoxY + 46);
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.font = '700 20px sans-serif';
+  if (player.id) ctx.fillText(`ID  VCA-${player.id.substring(0, 8).toUpperCase()}`, 64, 1306);
+  ctx.textAlign = 'right';
+  ctx.fillText('tourny.appfyniti.com', W - 64, 1306);
 
-  ctx.fillStyle = '#e5a93c';
-  ctx.font = '900 24px sans-serif';
-  ctx.fillText(player.highestBidTeamName || '—', 160, footBoxY + 80);
-
-  // Right: Currently Bidding
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.arc(680, footBoxY + 60, 26, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.roundRect(18, 18, W - 36, H - 36, 40);
   ctx.stroke();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '20px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('👤', 680, footBoxY + 67);
-
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-  ctx.font = '800 12px sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('CURRENTLY BIDDING', 720, footBoxY + 46);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 24px sans-serif';
-  ctx.fillText(player.currentlyBiddingTeamName || player.highestBidTeamName || '—', 720, footBoxY + 80);
 
   return canvas;
 }
@@ -457,7 +286,8 @@ export async function downloadAllPlayerCardsZip(
   auctionCategories: CardAuctionCategory[],
   api: PublicStorageClient,
   onProgress?: (current: number, total: number) => void,
-  auctionOrderMap?: Record<string, number>
+  auctionOrderMap?: Record<string, number>,
+  tournamentName?: string | null
 ): Promise<void> {
   const zip = new JSZip();
   const folder = zip.folder('player_auction_cards');
@@ -477,14 +307,15 @@ export async function downloadAllPlayerCardsZip(
       secondary_position: profile.secondary_position || rawPlayer.secondary_position,
       place: profile.place || rawPlayer.place,
       height_cm: profile.height_cm || rawPlayer.height_cm,
-      phone: profile.phone || rawPlayer.phone,
       jersey_name: profile.jersey_name || rawPlayer.jersey_name,
       jersey_number: profile.jersey_number || rawPlayer.jersey_number,
       jersey_size: profile.jersey_size || rawPlayer.jersey_size,
       category_code: assignedCat?.code || rawPlayer.category_code || null,
       base_price: assignedCat?.base_price || rawPlayer.base_price || null,
-      attempt_number: i + 1,
+      tournamentName,
     };
+    const id = cardData.id;
+    cardData.auctionNumber = auctionOrderMap && id ? auctionOrderMap[id] ?? null : null;
 
     if (onProgress) {
       onProgress(i + 1, players.length);

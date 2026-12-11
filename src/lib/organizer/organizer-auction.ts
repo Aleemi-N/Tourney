@@ -250,6 +250,7 @@ export function blockerMessage(blocker: ReadinessBlocker): string {
 /** Safe RPC error to user-facing message. */
 export function safeAuctionError(message?: string): string {
   const v = message?.toLowerCase() ?? '';
+  if (v.includes('completed auction cannot be reset')) return 'A completed auction cannot be reset.';
   if (v.includes('unauthorized')) return 'You are not authorized to perform this action.';
   if (v.includes('stale')) return 'The auction state changed. The screen has been refreshed.';
   if (v.includes('not live')) return 'The auction is not currently live.';

@@ -49,6 +49,7 @@ import {
   markAuctionPlayerUnsoldAction,
   requeueAuctionPlayerAction,
   completeAuctionAction,
+  resetAuctionAction,
 } from '@/app/actions/auction';
 import { formatVolleyballPosition } from '@/lib/volleyball-positions';
 
@@ -625,6 +626,7 @@ type Confirm =
   | { type: 'SOLD' }
   | { type: 'UNSOLD' }
   | { type: 'COMPLETE' }
+  | { type: 'RESET' }
   | { type: 'REQUEUE'; playerId: string; playerVersion: number }
   | { type: 'REAUCTION_PRICE'; playerId: string; playerVersion: number; currentPrice: number };
 
@@ -874,6 +876,29 @@ export function OrganizerAuctionClient({
     await run(() =>
       completeAuctionAction(auctionId, snapshot.auction.state_version, genKey())
     );
+  }
+
+  // ── Reset (confirmed): back to "Prepare Auction" ──────────────────────────
+
+  async function handleReset() {
+    if (!auctionId) return;
+    setConfirm(null);
+    setBusy(true);
+    setError('');
+    try {
+      const res = await resetAuctionAction(auctionId);
+      if (res.error) {
+        setError(safeAuctionError(res.error));
+        void refreshSnapshot(auctionId);
+      } else {
+        // Fetch first: clearing auctionId closes the live channel, which drops later results.
+        await refreshReadiness();
+        setAuctionId(null);
+        setSnapshot(null);
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   // ── Place Bid (Offline/Auctioneer) ──────────────────────────────────────────
@@ -1161,6 +1186,20 @@ export function OrganizerAuctionClient({
                   Complete Auction
                 </button>
               )}
+
+              {/* Reset: any unfinished auction */}
+              {auctionId && snapshot && currentStatus !== 'COMPLETED' && (
+                <button
+                  type="button"
+                  id="btn-reset-auction"
+                  onClick={() => setConfirm({ type: 'RESET' })}
+                  disabled={busy}
+                  className="flex items-center gap-2 rounded-xl border border-danger/30 bg-surface-muted px-5 py-2.5 text-sm font-semibold text-danger hover:bg-danger/10 disabled:opacity-50 transition-colors"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Reset Auction
+                </button>
+              )}
             </div>
 
             {busy && (
@@ -1317,6 +1356,17 @@ export function OrganizerAuctionClient({
             confirmClass="bg-danger hover:bg-danger/90"
             busy={busy}
             onConfirm={handleComplete}
+            onCancel={() => setConfirm(null)}
+          />
+        )}
+        {confirm?.type === 'RESET' && (
+          <ConfirmModal
+            title="Reset Auction"
+            description={`Start the auction again from the beginning. All bids and sales (${snapshot?.progress.sold ?? 0} sold so far) are deleted, bought players leave their teams and every team gets its full purse back. Players stay approved. You will need to press Prepare Auction again.`}
+            confirmLabel="Reset Auction"
+            confirmClass="bg-danger hover:bg-danger/90"
+            busy={busy}
+            onConfirm={handleReset}
             onCancel={() => setConfirm(null)}
           />
         )}

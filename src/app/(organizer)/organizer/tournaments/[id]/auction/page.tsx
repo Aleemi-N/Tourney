@@ -57,7 +57,7 @@ async function AuctionContent({ params }: { params: Promise<{ id: string }> }) {
   // Fetch auction (if it exists)
   const { data: auctionRow } = await api
     .from('auctions')
-    .select('id,status')
+    .select('id,status,minimum_bid_increment')
     .eq('tournament_id', id)
     .maybeSingle();
 
@@ -135,7 +135,7 @@ async function AuctionContent({ params }: { params: Promise<{ id: string }> }) {
 
   const reauctionPriceRule =
     (settingsData?.reauction_price_rule as string | null) ?? 'SAME_BASE_PRICE';
-  const minimumBidIncrement = 100;
+  const minimumBidIncrement = Number(auctionRow?.minimum_bid_increment ?? 100);
 
   return (
     <main className="relative min-h-screen overflow-hidden p-4 sm:p-6 md:p-8">

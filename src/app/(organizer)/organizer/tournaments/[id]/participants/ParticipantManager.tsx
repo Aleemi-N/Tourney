@@ -912,6 +912,8 @@ export function ParticipantManager({
         players={players}
         auctionCategories={auctionCategories}
         api={api}
+        tournamentId={tournament.id}
+        tournamentName={tournament.name}
       />
 
       <ImportPlayersModal tournamentId={tournament.id} open={showImport} onClose={() => setShowImport(false)} />

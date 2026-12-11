@@ -219,6 +219,15 @@ export async function completeAuctionAction(
   return { ok: true, data };
 }
 
+export async function resetAuctionAction(auctionId: string) {
+  const api = await createClient();
+  const { data, error } = await api.rpc('reset_auction', { p_auction_id: auctionId });
+  if (error) {
+    return { error: error.message };
+  }
+  return { ok: true, data };
+}
+
 // ─── Category classification helper used in ParticipantManager ────────────────
 
 export type CategoryClassification = {

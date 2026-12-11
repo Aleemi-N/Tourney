@@ -2698,6 +2698,12 @@ export type Database = {
           }
         Returns: Json
       }
+      reset_auction: {
+        Args: {
+            p_auction_id: string | null
+          }
+        Returns: Json
+      }
       reset_match: {
         Args: {
             p_match_id: string | null

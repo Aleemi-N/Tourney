@@ -409,7 +409,7 @@ export function AuctionPlayerCard({
               </div>
             </div>
 
-            {isFullscreen && (
+            {isFullscreen && player.player.phone && (
               <div className="flex items-center gap-2.5">
                 <div className="flex shrink-0 items-center justify-center rounded-full border border-warning/50 bg-warning/15 text-warning h-10 w-10">
                   <Phone className="h-5 w-5" />

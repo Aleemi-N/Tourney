@@ -14,6 +14,8 @@ interface DownloadCardsModalProps {
   players: CardSourcePlayer[];
   auctionCategories: CardAuctionCategory[];
   api: ReturnType<typeof createClient>;
+  tournamentId: string;
+  tournamentName: string;
 }
 
 export function DownloadCardsModal({
@@ -22,6 +24,8 @@ export function DownloadCardsModal({
   players,
   auctionCategories,
   api,
+  tournamentId,
+  tournamentName,
 }: DownloadCardsModalProps) {
   const [selectedFilter, setSelectedFilter] = useState<'ALL' | 'APPROVED' | 'AUCTION' | 'PENDING'>('AUCTION');
   const [downloadMode, setDownloadMode] = useState<'CARDS' | 'PHOTOS'>('CARDS');
@@ -73,8 +77,7 @@ export function DownloadCardsModal({
       } else {
         const orderMap: Record<string, number> = {};
         if (targetPlayers.length > 0) {
-          const tId = targetPlayers[0].tournament_id ?? '';
-          const { data: auction } = await api.from('auctions').select('id').eq('tournament_id', tId).order('created_at', { ascending: false }).limit(1).single();
+          const { data: auction } = await api.from('auctions').select('id').eq('tournament_id', tournamentId).maybeSingle();
           if (auction) {
             const { data: aPlayers } = await api.from('auction_players').select('player_id, auction_order').eq('auction_id', auction.id);
             if (aPlayers) {
@@ -87,7 +90,8 @@ export function DownloadCardsModal({
           auctionCategories,
           api,
           (current, total) => setProgress({ current, total }),
-          orderMap
+          orderMap,
+          tournamentName
         );
       }
       onClose();

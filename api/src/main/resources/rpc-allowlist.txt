@@ -131,3 +131,4 @@ get_certificate
 my_certificates
 platform_player_count
 import_players_from_tournament
+reset_auction
