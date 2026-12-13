@@ -24,6 +24,7 @@ import { downloadAllPlayerCardsZip } from '@/lib/generate-player-card';
 import { AddPlayerModal } from './AddPlayerModal';
 import { ImportPlayersModal } from './ImportPlayersModal';
 import { DownloadCardsModal } from './DownloadCardsModal';
+import { FeeLine, useRegistrationFees } from './FeeLine';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -221,6 +222,7 @@ export function ParticipantManager({
   const [showImport, setShowImport] = useState(false);
 
   const router = useRouter();
+  const fees = useRegistrationFees(tournament.id);
 
   const filteredPlayers = players.filter(
     (p) => statusFilter === 'ALL' || p.status === statusFilter
@@ -670,6 +672,12 @@ export function ParticipantManager({
                     {/* Actions footer */}
                     <div className="border-t border-glass-border bg-surface-muted p-4">
                       {isPending && (
+                        <div className="mb-3 space-y-2">
+                          <FeeLine kind="PLAYER" registrationId={p.id} tournamentId={tournament.id} fee={fees.fees.PLAYER} status={fees.statusOf('PLAYER', p.id)} onChanged={fees.reload} />
+                          {fees.unpaid('PLAYER', p.id) && <p className="text-xs text-text-secondary">Mark the fee paid or waived to approve.</p>}
+                        </div>
+                      )}
+                      {isPending && (
                         <div className="flex flex-col min-[450px]:flex-row gap-3">
                           <button
                             type="button"
@@ -683,7 +691,7 @@ export function ParticipantManager({
                           <button
                             type="button"
                             onClick={() => handleApprovePlayer(p.id)}
-                            disabled={isSubmitting}
+                            disabled={isSubmitting || fees.unpaid('PLAYER', p.id)}
                             className="h-11 flex-1 rounded-xl bg-success px-4 text-sm font-bold text-text-inverse shadow-card disabled:opacity-50 transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 border border-success/20"
                           >
                             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -795,7 +803,13 @@ export function ParticipantManager({
                     </div>
 
                     {['PENDING', 'CHANGES_REQUESTED'].includes(o.status) && (
-                      <div className="mt-auto pt-4 flex flex-col-reverse min-[350px]:flex-row gap-2 w-full">
+                      <div className="mt-auto pt-4 space-y-2">
+                        <FeeLine kind="TEAM" registrationId={o.id} tournamentId={tournament.id} fee={fees.fees.TEAM} status={fees.statusOf('TEAM', o.id)} onChanged={fees.reload} />
+                        {fees.unpaid('TEAM', o.id) && <p className="text-xs text-text-secondary">Mark the fee paid or waived to approve.</p>}
+                      </div>
+                    )}
+                    {['PENDING', 'CHANGES_REQUESTED'].includes(o.status) && (
+                      <div className="pt-3 flex flex-col-reverse min-[350px]:flex-row gap-2 w-full">
                         <button
                           type="button"
                           onClick={() => handleRejectOwner(o.id)}
@@ -808,7 +822,7 @@ export function ParticipantManager({
                         <button
                           type="button"
                           onClick={() => handleApproveOwner(o.id)}
-                          disabled={loadingId === o.id}
+                          disabled={loadingId === o.id || fees.unpaid('TEAM', o.id)}
                           className="h-11 flex-1 rounded-xl bg-success px-4 text-sm font-bold text-text-inverse shadow-card disabled:opacity-50 transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 border border-success/20"
                         >
                           {loadingId === o.id && <Loader2 className="h-4 w-4 animate-spin" />}

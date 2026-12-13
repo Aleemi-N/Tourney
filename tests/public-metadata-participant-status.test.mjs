@@ -50,6 +50,9 @@ test('participant controls only render for actionable statuses', () => {
 test('participant action errors are sanitized and stale state triggers refresh', () => {
   assert.match(actions, /This \$\{subject\} is already rejected/);
   assert.match(actions, /Unable to update this \$\{subject\}/);
+  assert.match(actions, /Mark the registration fee as paid or waived first/);
+  assert.match(manager, /disabled=\{isSubmitting \|\| fees\.unpaid\('PLAYER', p\.id\)\}/);
+  assert.match(manager, /disabled=\{loadingId === o\.id \|\| fees\.unpaid\('TEAM', o\.id\)\}/);
   assert.doesNotMatch(actions, /return \{ error: error\.message \}/);
   assert.match(manager, /setMessage\(\{ type: 'error', text: res\.error \}\);\s*router\.refresh\(\)/);
 });

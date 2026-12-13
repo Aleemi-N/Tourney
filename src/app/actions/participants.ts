@@ -17,6 +17,12 @@ function participantActionError(message: string, subject: 'registration' | 'appl
   if (normalized.includes('unauthorized')) {
     return 'You no longer have permission to manage this tournament.';
   }
+  if (normalized.includes('fee has not been paid')) {
+    return 'Mark the registration fee as paid or waived first.';
+  }
+  if (normalized.includes('maximum team capacity')) {
+    return 'All team places are filled. Raise the maximum number of teams in Settings to approve more.';
+  }
   return `Unable to update this ${subject}. Please refresh and try again.`;
 }
 
