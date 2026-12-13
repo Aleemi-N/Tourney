@@ -2357,6 +2357,14 @@ export type Database = {
           }
         Returns: Json
       }
+      import_teams_from_tournament: {
+        Args: {
+            p_target: string | null
+            p_source: string | null
+            p_team_ids?: string[] | null
+          }
+        Returns: Json
+      }
       initialize_organizer_onboarding: {
         Args: {
             p_full_name: string | null

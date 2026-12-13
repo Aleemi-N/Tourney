@@ -143,7 +143,7 @@ export async function rejectTeamOwnerAction(applicationId: string, notes?: strin
 const IMPORT_ERRORS: Record<string, string> = {
   UNAUTHORIZED: 'You need to be an organizer of both tournaments.',
   SAME_TOURNAMENT: 'Choose a different tournament to import from.',
-  TOURNAMENT_NOT_OPEN: 'Players can be added only while the tournament is open, in preparation or live.',
+  TOURNAMENT_NOT_OPEN: 'Players and teams can be added only while the league is open, in preparation or live.',
 };
 
 /** Adds the chosen approved players of `sourceId` to `targetId` as Pending; returns how many were added and skipped. */
@@ -153,6 +153,17 @@ export async function importPlayersAction(targetId: string, sourceId: string, pl
   if (error) return { error: 'Unable to import players. Please try again.' };
   const result = data as { ok: boolean; code?: string; added?: number; skipped?: number } | null;
   if (!result?.ok) return { error: IMPORT_ERRORS[result?.code ?? ''] ?? 'Unable to import players. Please try again.' };
+  revalidatePath('/organizer/tournaments/[id]/participants', 'page');
+  return { added: result.added ?? 0, skipped: result.skipped ?? 0 };
+}
+
+/** Adds the chosen teams of `sourceId` to `targetId` as Pending owner applications (same owner and team profile). */
+export async function importTeamsAction(targetId: string, sourceId: string, teamIds: string[]) {
+  const api = await createClient();
+  const { data, error } = await api.rpc('import_teams_from_tournament', { p_target: targetId, p_source: sourceId, p_team_ids: teamIds });
+  if (error) return { error: 'Unable to import teams. Please try again.' };
+  const result = data as { ok: boolean; code?: string; added?: number; skipped?: number } | null;
+  if (!result?.ok) return { error: IMPORT_ERRORS[result?.code ?? ''] ?? 'Unable to import teams. Please try again.' };
   revalidatePath('/organizer/tournaments/[id]/participants', 'page');
   return { added: result.added ?? 0, skipped: result.skipped ?? 0 };
 }

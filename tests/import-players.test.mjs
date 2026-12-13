@@ -1,4 +1,4 @@
-// Players from an earlier tournament (migration 0092), and manual add for a phone already in Tourny (0091).
+// Players and teams from an earlier tournament (migrations 0092, 0094), and manual add for a phone already in Tourny (0091).
 // Run: node --test tests/import-players.test.mjs   (needs pnpm db:reset and the API on 8080)
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -44,4 +44,25 @@ test('manual add works for a phone number that is already in Tourny', async () =
     p_tournament_id: QA_CUP, p_display_name: 'Existing Phone', p_phone: someone.phone, p_jersey_number: 7, p_jersey_size: 'XL', p_height_cm: 175,
   }));
   assert.equal(r.ok, true);
+});
+
+test('an organizer imports teams from their earlier league once, as Pending owner applications', async () => {
+  const org = await signIn('organizer@tourny.local');
+  const { data: src } = await org.from('teams').select('id,team_profile_id').eq('tournament_id', COASTAL).eq('status', 'ACTIVE');
+  const first = data(await org.rpc('import_teams_from_tournament', { p_target: QA_CUP, p_source: COASTAL }));
+  assert.equal(first.ok, true);
+  assert.equal(first.added + first.skipped, src.length);
+  assert.ok(first.added > 0, 'at least one team should come across');
+  const { data: apps } = await org.from('team_owner_applications').select('status,team_profile_id').eq('tournament_id', QA_CUP).in('team_profile_id', src.map((t) => t.team_profile_id));
+  assert.equal(apps.length, first.added);
+  assert.ok(apps.every((a) => a.status === 'PENDING'), 'imported teams wait for approval');
+  const again = data(await org.rpc('import_teams_from_tournament', { p_target: QA_CUP, p_source: COASTAL }));
+  assert.equal(again.added, 0, 'a second import must not duplicate any team');
+});
+
+test('someone who does not organize both leagues cannot import teams', async () => {
+  const player = await signIn('player@tourny.local');
+  const r = data(await player.rpc('import_teams_from_tournament', { p_target: QA_CUP, p_source: COASTAL }));
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'UNAUTHORIZED');
 });

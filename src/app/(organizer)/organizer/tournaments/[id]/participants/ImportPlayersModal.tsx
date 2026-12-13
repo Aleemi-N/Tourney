@@ -5,15 +5,17 @@ import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import { CheckCircle2, History, Loader2 } from 'lucide-react';
-import { importPlayersAction } from '@/app/actions/participants';
+import { importPlayersAction, importTeamsAction } from '@/app/actions/participants';
 import { createClient } from '@/lib/api/client';
 import { formatVolleyballPosition } from '@/lib/volleyball-positions';
 
 type Source = { id: string; name: string; status: string };
 type Player = { id: string; name: string; position: string | null; photo: string | null; already: boolean };
 
-/** Bring approved players of one of the organizer's earlier tournaments into this one, as Pending registrations. */
-export function ImportPlayersModal({ tournamentId, open, onClose }: { tournamentId: string; open: boolean; onClose: () => void }) {
+/** Bring approved players (or active teams) of one of the organizer's earlier tournaments into this one, as Pending. */
+export function ImportPlayersModal({ tournamentId, open, onClose, kind = 'players' }: { tournamentId: string; open: boolean; onClose: () => void; kind?: 'players' | 'teams' }) {
+  const teams = kind === 'teams';
+  const noun = teams ? 'team' : 'player';
   const router = useRouter();
   const [sources, setSources] = useState<Source[] | null>(null);
   const [sourceId, setSourceId] = useState('');
@@ -42,6 +44,24 @@ export function ImportPlayersModal({ tournamentId, open, onClose }: { tournament
     if (!sourceId) return;
     const api = createClient();
     (async () => {
+      if (teams) {
+        const [src, hereTeams, hereApps] = await Promise.all([
+          api.from('teams').select('id,name,place,logo_path,team_profile_id').eq('tournament_id', sourceId).eq('status', 'ACTIVE'),
+          api.from('teams').select('team_profile_id').eq('tournament_id', tournamentId),
+          api.from('team_owner_applications').select('team_profile_id').eq('tournament_id', tournamentId),
+        ]);
+        const inHere = new Set([...(hereTeams.data ?? []), ...(hereApps.data ?? [])].map((r) => (r as { team_profile_id: string | null }).team_profile_id).filter(Boolean));
+        const list = ((src.data ?? []) as { id: string; name: string; place: string | null; logo_path: string | null; team_profile_id: string | null }[])
+          .map((r) => ({
+            id: r.id, name: r.name, position: r.place,
+            photo: r.logo_path ? api.storage.from('logos').getPublicUrl(r.logo_path).data.publicUrl : null,
+            already: !!r.team_profile_id && inHere.has(r.team_profile_id),
+          }))
+          .sort((a, b) => Number(a.already) - Number(b.already) || a.name.localeCompare(b.name));
+        setPlayers(list);
+        setPicked(new Set(list.filter((p) => !p.already).map((p) => p.id)));
+        return;
+      }
       const [src, here] = await Promise.all([
         api.from('player_tournament_registrations').select('player_id,player_profiles(display_name,primary_position,photo_path)').eq('tournament_id', sourceId).eq('status', 'APPROVED'),
         api.from('player_tournament_registrations').select('player_id').eq('tournament_id', tournamentId),
@@ -58,7 +78,7 @@ export function ImportPlayersModal({ tournamentId, open, onClose }: { tournament
       setPlayers(list);
       setPicked(new Set(list.filter((p) => !p.already).map((p) => p.id)));
     })();
-  }, [sourceId, tournamentId]);
+  }, [sourceId, tournamentId, teams]);
 
   const available = useMemo(() => (players ?? []).filter((p) => !p.already), [players]);
   const allPicked = available.length > 0 && available.every((p) => picked.has(p.id));
@@ -68,7 +88,7 @@ export function ImportPlayersModal({ tournamentId, open, onClose }: { tournament
 
   async function submit() {
     setBusy(true); setError(null);
-    const r = await importPlayersAction(tournamentId, sourceId, [...picked]);
+    const r = await (teams ? importTeamsAction : importPlayersAction)(tournamentId, sourceId, [...picked]);
     setBusy(false);
     if ('error' in r && r.error) return setError(r.error);
     setDone({ added: r.added ?? 0, skipped: r.skipped ?? 0 });
@@ -83,12 +103,12 @@ export function ImportPlayersModal({ tournamentId, open, onClose }: { tournament
           <motion.div key="panel" initial={{ opacity: 0, y: 40, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 320, damping: 28 }}
             className="fixed inset-x-4 bottom-0 z-50 mx-auto flex max-h-[90vh] max-w-xl flex-col rounded-t-3xl border border-glass-border bg-surface shadow-card sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
-            role="dialog" aria-modal="true" aria-label="Add players from a past tournament">
+            role="dialog" aria-modal="true" aria-label={`Add ${noun}s from a past tournament`}>
             <div className="flex items-center justify-between border-b border-border px-6 py-4">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/20"><History className="h-4 w-4 text-primary" /></div>
                 <div>
-                  <h2 className="text-base font-bold text-text-primary">Players from a past tournament</h2>
+                  <h2 className="text-base font-bold text-text-primary">{teams ? 'Teams' : 'Players'} from a past tournament</h2>
                   <span className="text-xs font-semibold uppercase tracking-wider text-warning">Added to Pending Queue</span>
                 </div>
               </div>
@@ -101,12 +121,14 @@ export function ImportPlayersModal({ tournamentId, open, onClose }: { tournament
               {done ? (
                 <div className="flex flex-col items-center gap-3 py-8 text-center">
                   <div className="flex h-14 w-14 items-center justify-center rounded-full bg-success/15 text-success"><CheckCircle2 className="h-8 w-8" /></div>
-                  <p className="text-lg font-bold text-text-primary">{done.added} player{done.added === 1 ? '' : 's'} added</p>
-                  <p className="text-sm text-text-secondary">They are in the Pending list. Choose each one&apos;s route and approve them as usual.{done.skipped ? ` ${done.skipped} were already in this tournament.` : ''}</p>
+                  <p className="text-lg font-bold text-text-primary">{done.added} {noun}{done.added === 1 ? '' : 's'} added</p>
+                  <p className="text-sm text-text-secondary">{teams ? 'They are in the Pending list under Team Owners. Settle each fee and approve them as usual.' : 'They are in the Pending list. Choose each one\u2019s route and approve them as usual.'}{done.skipped ? ` ${done.skipped} were skipped: already here${teams ? ' or without an owner' : ''}.` : ''}</p>
                 </div>
               ) : (
                 <div className="flex flex-col gap-4">
-                  <p className="text-sm text-text-secondary">Pick one of your earlier tournaments. Its approved players join this one as <strong>Pending</strong>, with their photo, position and jersey details. Nobody is approved or charged until you decide.</p>
+                  <p className="text-sm text-text-secondary">{teams
+                    ? <>Pick one of your earlier tournaments. Its teams join this one as <strong>Pending</strong>, with the same owner, name, logo and colours. Players are not copied. Nobody is approved or charged until you decide.</>
+                    : <>Pick one of your earlier tournaments. Its approved players join this one as <strong>Pending</strong>, with their photo, position and jersey details. Nobody is approved or charged until you decide.</>}</p>
                   <label className="flex flex-col gap-1.5">
                     <span className="text-xs font-bold uppercase tracking-wider text-text-muted">Earlier tournament</span>
                     <select value={sourceId} onChange={(e) => { setPlayers(null); setPicked(new Set()); setSourceId(e.target.value); }} className="rounded-xl border border-border bg-surface-raised px-3 py-2.5 text-sm text-text-primary">
@@ -116,7 +138,7 @@ export function ImportPlayersModal({ tournamentId, open, onClose }: { tournament
                   </label>
 
                   {sourceId && players === null ? <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-text-muted" /></div> : null}
-                  {players && players.length === 0 ? <p className="text-sm text-text-muted">That tournament has no approved players.</p> : null}
+                  {players && players.length === 0 ? <p className="text-sm text-text-muted">That tournament has no {teams ? 'teams' : 'approved players'}.</p> : null}
                   {players && players.length > 0 ? (
                     <div className="flex flex-col gap-2">
                       <label className="flex items-center gap-2 text-sm font-semibold text-text-primary">
@@ -135,7 +157,7 @@ export function ImportPlayersModal({ tournamentId, open, onClose }: { tournament
                                 : <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">{p.name.slice(0, 2).toUpperCase()}</span>}
                               <span className="flex-1">
                                 <span className="block text-sm font-semibold text-text-primary">{p.name}</span>
-                                <span className="block text-xs text-text-muted">{p.already ? 'Already in this tournament' : p.position ? formatVolleyballPosition(p.position) : ''}</span>
+                                <span className="block text-xs text-text-muted">{p.already ? 'Already in this tournament' : teams ? p.position ?? '' : p.position ? formatVolleyballPosition(p.position) : ''}</span>
                               </span>
                             </label>
                           </li>
@@ -154,7 +176,7 @@ export function ImportPlayersModal({ tournamentId, open, onClose }: { tournament
                 <button type="button" onClick={() => void submit()} disabled={busy || picked.size === 0}
                   className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <History className="h-4 w-4" />}
-                  Add {picked.size} player{picked.size === 1 ? '' : 's'}
+                  Add {picked.size} {noun}{picked.size === 1 ? '' : 's'}
                 </button>
               ) : null}
             </div>

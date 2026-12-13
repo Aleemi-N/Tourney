@@ -220,6 +220,7 @@ export function ParticipantManager({
   // Manual add player modal
   const [showAddPlayer, setShowAddPlayer] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showImportTeams, setShowImportTeams] = useState(false);
 
   const router = useRouter();
   const fees = useRegistrationFees(tournament.id);
@@ -454,6 +455,18 @@ export function ParticipantManager({
             >
               <History className="h-4 w-4" />
               <span>From past tournament</span>
+            </button>
+          )}
+
+          {tab === 'TEAM_OWNERS' && (
+            <button
+              type="button"
+              onClick={() => setShowImportTeams(true)}
+              className="flex items-center gap-2 rounded-xl border border-border bg-surface-raised px-4 py-2.5 text-xs font-black uppercase tracking-wider text-text-primary shadow-sm transition-all active:scale-95"
+              title="Add teams from one of your earlier tournaments"
+            >
+              <History className="h-4 w-4" />
+              <span>Teams from past tournament</span>
             </button>
           )}
 
@@ -931,6 +944,7 @@ export function ParticipantManager({
       />
 
       <ImportPlayersModal tournamentId={tournament.id} open={showImport} onClose={() => setShowImport(false)} />
+      <ImportPlayersModal kind="teams" tournamentId={tournament.id} open={showImportTeams} onClose={() => setShowImportTeams(false)} />
 
       {/* Add Player Modal */}
       <AddPlayerModal
