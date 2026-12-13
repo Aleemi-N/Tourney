@@ -6,6 +6,8 @@ import Image from 'next/image';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { formatVolleyballPosition } from '@/lib/volleyball-positions';
+import { createClient } from '@/lib/api/client';
+import { resolvePublicStorageUrl } from '@/lib/api/storage-url';
 
 /** Utility for merging tailwind classes */
 function cn(...inputs: ClassValue[]) {
@@ -93,7 +95,7 @@ export function PlayerCard({
       <div className="relative aspect-4/3 w-full shrink-0 overflow-hidden bg-[radial-gradient(ellipse_at_center,var(--tw-gradient-stops))] from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900">
         {player.photo_path ? (
           <Image
-            src={player.photo_path}
+            src={resolvePublicStorageUrl(createClient(), 'avatars', player.photo_path) ?? ''}
             alt={player.display_name}
             fill
             unoptimized

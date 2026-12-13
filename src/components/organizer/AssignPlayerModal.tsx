@@ -1,6 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { createClient } from '@/lib/api/client';
+import { resolvePublicStorageUrl } from '@/lib/api/storage-url';
+
+const avatarUrl = (path: string) => resolvePublicStorageUrl(createClient(), 'avatars', path) ?? undefined;
 import { useRouter } from 'next/navigation';
 import { assignPlayerManuallyAction } from '@/app/actions/squad';
 import {
@@ -189,7 +193,7 @@ export function AssignPlayerModal({
                                         <div className="flex items-center gap-3.5 min-w-0">
                                             {player.photoPath ? (
                                                 <img
-                                                    src={player.photoPath}
+                                                    src={avatarUrl(player.photoPath)}
                                                     alt={player.displayName}
                                                     className="h-11 w-11 shrink-0 rounded-xl object-cover border border-border"
                                                 />
@@ -225,7 +229,7 @@ export function AssignPlayerModal({
                             <div className="flex items-center gap-4">
                                 {selectedPlayer.photoPath ? (
                                     <img
-                                        src={selectedPlayer.photoPath}
+                                        src={avatarUrl(selectedPlayer.photoPath)}
                                         alt={selectedPlayer.displayName}
                                         className="h-14 w-14 shrink-0 rounded-2xl object-cover border border-border"
                                     />
